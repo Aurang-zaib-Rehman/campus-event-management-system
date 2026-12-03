@@ -1,0 +1,23 @@
+# UniEvents — Backend Front-Controller & Directory Hardening
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Forward Authorization header to PHP (required for Apache/FastCGI/mod_php)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Block direct HTTP access to internal config, core, and controller directories
+    RewriteRule ^api/(config|core|controllers)/ - [F,L,NC]
+
+    # Allow static image files inside api/uploads/banners/ to be served directly
+    RewriteCond %{REQUEST_URI} ^.*/api/uploads/banners/ [NC]
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # Route all /api/* requests to the REST front-controller
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^api(/.*)?$ api/routes/index.php [QSA,L]
+</IfModule>

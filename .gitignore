@@ -1,0 +1,31 @@
+# Private Project Documentation (kept local, never pushed to GitHub)
+document/
+
+# Dependencies (never pushed to GitHub)
+node_modules/
+**/node_modules/
+frontend/node_modules/
+
+# Build artifacts
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Environment & Local Secrets
+.env
+.env.*
+backend/api/config/env.php
+
+# Uploaded Event Banners (keep directory tracking & Apache security rules)
+backend/api/uploads/banners/*
+!backend/api/uploads/banners/.gitkeep
+!backend/api/uploads/banners/.htaccess
+
+# Logs & OS / Editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
