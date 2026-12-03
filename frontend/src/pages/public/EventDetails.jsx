@@ -15,11 +15,13 @@ import {
 } from 'react-icons/hi2'
 import { extractApiError } from '../../api/axiosClient'
 import { getEventById } from '../../api/eventService'
+import { bookSeat, cancelRegistration } from '../../api/ticketService'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { formatDateTime, formatEventDate, formatTimeRange } from '../../utils/formatters'
 import Button from '../../components/common/Button'
+import ConfirmDialog from '../../components/common/ConfirmDialog'
 import EmptyState from '../../components/common/EmptyState'
 import SkeletonCard from '../../components/common/SkeletonCard'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -33,6 +35,8 @@ export default function EventDetails() {
   const [event, setEvent] = useState(null)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
+  const [confirmMode, setConfirmMode] = useState(null) // 'book' | 'cancel' | null
+  const [mutating, setMutating] = useState(false)
 
   useDocumentTitle(event ? event.title : 'Event Details')
 
@@ -91,6 +95,38 @@ export default function EventDetails() {
   const isDeadlinePassed =
     event.reg_deadline && new Date(event.reg_deadline.replace(' ', 'T')) < new Date()
   const isClosed = event.status === 'cancelled' || event.status === 'completed'
+  const canCancelBooking = Boolean(
+    userReg && Number(userReg.is_attended) === 0 && !isDeadlinePassed && !isClosed
+  )
+
+  const handleConfirmAction = async () => {
+    if (!confirmMode) return
+    setMutating(true)
+    try {
+      if (confirmMode === 'book') {
+        await bookSeat(event.event_id)
+        toast.success(
+          'Registration confirmed',
+          'Your Digital Event Pass with QR code is ready in My Passes.'
+        )
+      } else {
+        await cancelRegistration(event.event_id)
+        toast.info('Registration cancelled', 'Your seat has been released for other students.')
+      }
+      setConfirmMode(null)
+      await loadEvent()
+    } catch (error) {
+      const parsed = extractApiError(error, 'Unable to process registration request.')
+      toast.error(
+        confirmMode === 'book' ? 'Registration failed' : 'Cancellation failed',
+        parsed.message
+      )
+      setConfirmMode(null)
+      await loadEvent()
+    } finally {
+      setMutating(false)
+    }
+  }
 
   const certPolicyText =
     event.cert_policy === 'all_registered'
@@ -305,6 +341,16 @@ export default function EventDetails() {
                     View My Digital Pass
                   </Button>
                 </Link>
+                {canCancelBooking ? (
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={() => setConfirmMode('cancel')}
+                    className="text-rose-700 hover:bg-rose-50 hover:border-rose-200"
+                  >
+                    Cancel Registration
+                  </Button>
+                ) : null}
               </>
             ) : isClosed ? (
               <Button variant="secondary" fullWidth disabled>
@@ -323,12 +369,7 @@ export default function EventDetails() {
                 variant="primary"
                 fullWidth
                 leftIcon={HiOutlineTicket}
-                onClick={() =>
-                  toast.info(
-                    'Booking unlocks in Phase 3',
-                    'Concurrency-safe seat registration and QR Digital Pass generation are coming in Phase 3.'
-                  )
-                }
+                onClick={() => setConfirmMode('book')}
               >
                 Confirm Registration
               </Button>
@@ -336,6 +377,21 @@ export default function EventDetails() {
           </div>
         </aside>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmMode)}
+        onClose={() => setConfirmMode(null)}
+        onConfirm={handleConfirmAction}
+        isLoading={mutating}
+        variant={confirmMode === 'cancel' ? 'danger' : 'primary'}
+        title={confirmMode === 'cancel' ? 'Cancel Event Registration' : 'Confirm Seat Registration'}
+        description={
+          confirmMode === 'cancel'
+            ? `Release your reserved seat for "${event.title}"? You can re-register later only if seats remain before the deadline.`
+            : `Reserve your seat for "${event.title}" on ${formatEventDate(event.event_date, true)}? A unique QR Digital Pass will be generated immediately.`
+        }
+        confirmLabel={confirmMode === 'cancel' ? 'Cancel Registration' : 'Reserve Seat'}
+      />
     </div>
   )
 }

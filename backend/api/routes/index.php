@@ -27,6 +27,9 @@ require_once __DIR__ . '/../core/AuthMiddleware.php';
 require_once __DIR__ . '/../core/AuditLogger.php';
 require_once __DIR__ . '/../controllers/AuthController.php';
 require_once __DIR__ . '/../controllers/EventController.php';
+require_once __DIR__ . '/../controllers/RegistrationController.php';
+require_once __DIR__ . '/../controllers/CertificateController.php';
+require_once __DIR__ . '/../controllers/AdminController.php';
 
 Response::handlePreflight();
 
@@ -58,11 +61,29 @@ try {
         ['GET',  '#^/api/auth/me$#',       static fn () => AuthController::me()],
 
         // Event management & public discovery endpoints
-        ['GET',   '#^/api/events$#',                  static fn () => EventController::list()],
-        ['POST',  '#^/api/events$#',                  static fn () => EventController::create()],
-        ['GET',   '#^/api/events/(\d+)$#',            static fn (string $id) => EventController::show((int) $id)],
-        ['PUT',   '#^/api/events/(\d+)$#',            static fn (string $id) => EventController::update((int) $id)],
-        ['PATCH', '#^/api/events/(\d+)/status$#',     static fn (string $id) => EventController::changeStatus((int) $id)],
+        ['GET',   '#^/api/events$#',              static fn () => EventController::list()],
+        ['POST',  '#^/api/events$#',              static fn () => EventController::create()],
+        ['GET',   '#^/api/events/(\d+)$#',        static fn (string $id) => EventController::show((int) $id)],
+        ['PUT',   '#^/api/events/(\d+)$#',        static fn (string $id) => EventController::update((int) $id)],
+        ['PATCH', '#^/api/events/(\d+)/status$#', static fn (string $id) => EventController::changeStatus((int) $id)],
+
+        // Registration, Digital QR Pass & Gate Check-In endpoints
+        ['POST',   '#^/api/events/(\d+)/register$#', static fn (string $id) => RegistrationController::register((int) $id)],
+        ['DELETE', '#^/api/events/(\d+)/register$#', static fn (string $id) => RegistrationController::cancel((int) $id)],
+        ['GET',    '#^/api/participant/tickets$#',   static fn () => RegistrationController::myTickets()],
+        ['GET',    '#^/api/events/(\d+)/roster$#',   static fn (string $id) => RegistrationController::roster((int) $id)],
+        ['POST',   '#^/api/events/(\d+)/checkin$#',  static fn (string $id) => RegistrationController::checkIn((int) $id)],
+
+        // Verifiable Certification & Public Lookup endpoints
+        ['POST',  '#^/api/events/(\d+)/issue-certificates$#',        static fn (string $id) => CertificateController::issueBulk((int) $id)],
+        ['GET',   '#^/api/participant/certificates$#',               static fn () => CertificateController::myCertificates()],
+        ['GET',   '#^/api/certificates/verify/([A-Za-z0-9\-]+)$#',   static fn (string $uid) => CertificateController::verifyPublic($uid)],
+        ['PATCH', '#^/api/admin/certificates/([A-Za-z0-9\-]+)/revoke$#', static fn (string $uid) => CertificateController::revoke($uid)],
+
+        // Super Admin Governance & Campus Analytics endpoints
+        ['GET',   '#^/api/admin/users$#',           static fn () => AdminController::listUsers()],
+        ['PATCH', '#^/api/admin/users/(\d+)/role$#', static fn (string $id) => AdminController::updateUserRole((int) $id)],
+        ['GET',   '#^/api/admin/analytics$#',       static fn () => AdminController::analytics()],
     ];
 
     $matchedPath = false;
